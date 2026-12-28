@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>New API 签到中心</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell" aria-live="polite">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✓</div>
+        <div>
+          <p class="eyebrow">MAGPIE · NEW API</p>
+          <h1>签到中心</h1>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button id="refresh-btn" class="button button-quiet" type="button" title="刷新账号状态">刷新</button>
+        <button id="checkin-all-btn" class="button button-primary" type="button">全部签到</button>
+      </div>
+    </header>
+
+    <section class="summary" aria-label="签到汇总">
+      <div class="summary-item"><span class="summary-label">账号</span><strong id="account-count">—</strong></div>
+      <div class="summary-item"><span class="summary-label">今日完成</span><strong id="done-count">—</strong></div>
+      <div class="summary-item"><span class="summary-label">待处理</span><strong id="pending-count">—</strong></div>
+      <div class="summary-item summary-updated"><span class="summary-label">最近刷新</span><strong id="fetched-at">—</strong></div>
+    </section>
+
+    <div id="notice" class="notice" role="status" hidden></div>
+    <section id="loading" class="state state-loading" aria-label="加载中">
+      <span class="spinner" aria-hidden="true"></span><span>正在读取账号状态…</span>
+    </section>
+    <section id="empty" class="state" hidden>
+      <div class="state-icon" aria-hidden="true">◎</div>
+      <h2>还没有可签到的账号</h2>
+      <p>请先在 Magpie 中添加 New API 账号，添加后刷新此页面。</p>
+    </section>
+    <section id="error" class="state state-error" hidden>
+      <div class="state-icon" aria-hidden="true">!</div>
+      <h2>暂时无法读取账号</h2>
+      <p id="error-text">请检查插件服务后重试。</p>
+      <button id="retry-btn" class="button button-primary" type="button">重新加载</button>
+    </section>
+    <section id="accounts" class="accounts" aria-label="账号列表"></section>
+  </main>
+  <script src="_magpie/bridge.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
