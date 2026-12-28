@@ -14,7 +14,7 @@ function bridge() {
 async function api(path, options = {}) {
   const response = await fetch(path, { ...options, headers: { Accept: 'application/json', ...(options.headers || {}) } });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.message || `请求失败（${response.status}）`);
+  if (!response.ok) throw new Error(body.error || body.message || `请求失败（${response.status}）`);
   return body;
 }
 
@@ -65,7 +65,7 @@ function accountCard(account) {
   const checkin = account.checkin || {};
   const [status, statusText, statusClass] = statusInfo(checkin);
   const busy = allRequestActive || activeRequests.has(account.id);
-  const canOpen = account.capabilities?.openSite !== false && safeBaseUrl(account.baseUrl);
+  const canOpen = account.capabilities?.openSite !== false;
   const manual = status === 'captcha' && account.capabilities?.manualCloudflare !== false;
   const balance = account.balance == null ? '不可用' : `${Number(account.balance).toFixed(2)} ${account.currency || 'USD'}`;
   const card = document.createElement('article');
@@ -118,12 +118,15 @@ async function checkinAll() {
   finally { allRequestActive = false; els.all.disabled = false; renderAccounts(); }
 }
 
-function openSite(account, manual) {
-  const url = safeBaseUrl(account.baseUrl);
-  if (!url) { setNotice('该站点地址不可用，请刷新后重试。'); return; }
-  const opened = bridge()?.open?.(url) ?? window.open(url, '_blank', 'noopener,noreferrer');
-  if (!opened) setNotice('无法打开站点，请允许弹窗后重试。');
-  else if (manual) setNotice('请在站点完成 Cloudflare 人工验证，然后回到此页面重试签到。');
+async function openSite(account, manual) {
+  try {
+    const result = await api('/api/open-site', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId: account.id }) });
+    const url = safeBaseUrl(result.baseUrl);
+    if (!url) { setNotice('该站点地址不可用，请刷新后重试。'); return; }
+    const opened = bridge()?.open?.(url) ?? window.open(url, '_blank', 'noopener,noreferrer');
+    if (!opened) setNotice('无法打开站点，请允许弹窗后重试。');
+    else if (manual) setNotice('请在站点完成 Cloudflare 人工验证，然后回到此页面重试签到。');
+  } catch (error) { setNotice(error.message); }
 }
 
 els.refresh.addEventListener('click', loadSnapshot);
