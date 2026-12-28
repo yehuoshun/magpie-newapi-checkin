@@ -12,13 +12,12 @@ function bridge() {
   return window.magpie?.ready ? window.magpie : null;
 }
 
-async function addAccount() {
+function addAccount() {
+  setNotice('请打开 Magpie → 插件 → New API 签到 → 登录，添加账号后返回本页并点击刷新。也可以运行：magpie plugin login newapi-checkin');
   const currentBridge = bridge();
   if (typeof currentBridge?.openPlugin === 'function') {
-    currentBridge.openPlugin('magpie-newapi-checkin');
-    return;
+    try { currentBridge.openPlugin('magpie-newapi-checkin'); } catch {}
   }
-  setNotice('请在 Magpie 的插件页面点击“登录”或运行：magpie plugin login newapi-checkin');
 }
 
 async function api(path, options = {}) {
@@ -97,7 +96,10 @@ function renderAccounts() {
 }
 
 async function loadSnapshot() {
-  setState('loading'); setNotice(''); els.refresh.disabled = true;
+  snapshot = { accounts: [], fetchedAt: null };
+  setNotice('');
+  renderAccounts();
+  els.refresh.disabled = true;
   try {
     if (window.magpie?.ready && typeof window.magpie.ready.then === 'function') await window.magpie.ready;
     const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('账号状态读取超时')), SNAPSHOT_TIMEOUT_MS));
@@ -106,7 +108,6 @@ async function loadSnapshot() {
   }
   catch (error) {
     if (error?.message === '账号状态读取超时') {
-      snapshot = { accounts: [], fetchedAt: new Date().toISOString() };
       setNotice('当前没有账号；如果你刚添加了账号，请刷新插件后重试。');
       renderAccounts();
     } else {
