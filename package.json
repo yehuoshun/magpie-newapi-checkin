@@ -5,12 +5,18 @@
   "type": "module",
   "main": "./index.mjs",
   "exports": "./index.mjs",
-  "files": ["index.mjs", "lib", "README.md", "LICENSE"],
+  "files": ["index.mjs", "lib", "page", "README.md", "LICENSE"],
   "keywords": ["magpie", "magpie-plugin", "new-api", "one-api", "checkin"],
   "license": "MIT",
   "engines": { "node": ">=18" },
-  "scripts": { "check": "node --check index.mjs && node --check lib/http.mjs && node --check lib/auth.mjs && node --check lib/checkin.mjs" },
+  "scripts": { "check": "node --check index.mjs && node --check lib/http.mjs && node --check lib/auth.mjs && node --check lib/checkin.mjs && node --check lib/page.mjs && node --check lib/page-state.mjs" },
   "magpie": {
-    "icon": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M18 33l9 9 19-20' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    "icon": "page/icon.svg",
+    "page": {
+      "title": "New API 签到中心",
+      "file": "page/index.html",
+      "icon": "page/icon.svg",
+      "titles": { "zh": "New API 签到中心" }
+    }
   }
 }

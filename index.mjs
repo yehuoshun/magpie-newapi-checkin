@@ -1,6 +1,7 @@
 import { accountOf, jwtUserId, profileFrom, usd } from "./lib/auth.mjs"
 import { authHeaders, normalizeBaseUrl, nonEmptyString, requestJson, responseMessage } from "./lib/http.mjs"
 import { checkin, isCloudflareChallenge } from "./lib/checkin.mjs"
+import { createPageServiceFromClient } from "./lib/page.mjs"
 
 const PROVIDER = "newapi-checkin"
 const PROVIDER_NAME = "New API 签到"
@@ -70,7 +71,9 @@ async function verifyAccount(inputs) {
   }
 }
 
-const server = async ({ client } = {}) => ({
+const server = async ({ client } = {}) => {
+  const page = await createPageServiceFromClient(client)
+  return {
   config: async (cfg) => {
     cfg.provider ??= {}
     cfg.provider[PROVIDER] ??= {
@@ -138,6 +141,10 @@ const server = async ({ client } = {}) => ({
       }
     },
   },
-})
+  page: {
+    service: page.handler,
+  },
+  }
+}
 
 export default { id: PROVIDER, server }
