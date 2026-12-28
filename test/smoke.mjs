@@ -20,6 +20,7 @@ const root = join(tmpRoot, `smoke-${process.pid}-${randomUUID().slice(0, 8)}`)
 const configDir = join(root, "config")
 const pageFile = join(root, "page", "data.js")
 const pageFile2 = join(root, "page2", "data.js")
+const pageHtml = readFileSync(join(here, "..", "page", "index.html"), "utf8")
 const lockFile = join(root, "service.json")
 const secret = "smoke-secret"
 mkdirSync(configDir, { recursive: true })
@@ -124,6 +125,8 @@ function ok(condition, label) {
     console.log(`FAIL ${label}`)
   }
 }
+
+ok(!/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']\.\/app\.js["']/i.test(pageHtml), "插件页面主脚本可由 Magpie 内联")
 
 async function rpc(path, body, headers = {}) {
   const response = await fetch(`${started.baseUrl}${path}`, {
