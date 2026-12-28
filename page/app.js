@@ -179,15 +179,19 @@ function accountCard(account) {
   const balance = account.balance == null ? '不可用' : `${Number(account.balance).toFixed(2)} ${account.currency || 'USD'}`;
   const card = document.createElement('article');
   card.className = 'account-card';
-  card.innerHTML = '<div class="card-head"><div class="site"><h2></h2><p></p></div><span class="status"></span></div><div class="card-body"><div class="metric"><span class="metric-label">余额</span><strong class="metric-value"></strong></div><div class="metric"><span class="metric-label">签到次数</span><strong class="metric-value"></strong></div></div><div class="card-message"><span class="message"></span><span class="card-time"></span></div><div class="card-actions"><button class="button button-primary checkin" type="button"></button><button class="button button-link open" type="button"></button></div></article>';
+  card.innerHTML = '<div class="card-head"><div class="site"><h2></h2><p></p></div><span class="status"></span></div><div class="card-body"><div class="metric"><span class="metric-label">余额</span><strong class="metric-value balance"></strong></div><div class="metric"><span class="metric-label">连续签到（天）</span><strong class="metric-value streak"></strong></div><div class="metric metric-reward" hidden><span class="metric-label">本次奖励</span><strong class="metric-value reward"></strong></div></div><div class="card-message"><span class="message"></span><span class="card-time"></span></div><div class="card-actions"><button class="button button-primary checkin" type="button"></button><button class="button button-link open" type="button"></button></div></article>';
   card.querySelector('h2').textContent = account.label || account.baseUrl || 'New API 账号';
   card.querySelector('p').textContent = account.maskedId || account.username || '账号已脱敏';
   const statusNode = card.querySelector('.status');
   statusNode.className = `status ${statusClass}`;
   statusNode.textContent = statusText;
-  const metricValues = card.querySelectorAll('.metric-value');
-  metricValues[0].textContent = balance;
-  metricValues[1].textContent = checkin.streak == null ? '—' : String(checkin.streak);
+  card.querySelector('.balance').textContent = balance;
+  card.querySelector('.streak').textContent = checkin.streak == null ? '—' : String(checkin.streak);
+  const reward = card.querySelector('.metric-reward');
+  if (typeof checkin.credit === 'number' && Number.isFinite(checkin.credit)) {
+    reward.hidden = false;
+    card.querySelector('.reward').textContent = `${checkin.credit.toLocaleString()} 积分`;
+  }
   card.querySelector('.message').textContent = account.error || checkin.message || (status === 'captcha' ? '完成验证后回到此页面重试签到。' : '暂无签到记录');
   card.querySelector('.card-time').textContent = `最近尝试：${formatTime(checkin.lastAttemptAt)}`;
   const checkinButton = card.querySelector('.checkin');

@@ -21,6 +21,7 @@ const configDir = join(root, "config")
 const pageFile = join(root, "page", "data.js")
 const pageFile2 = join(root, "page2", "data.js")
 const pageHtml = readFileSync(join(here, "..", "page", "index.html"), "utf8")
+const pageApp = readFileSync(join(here, "..", "page", "app.js"), "utf8")
 const lockFile = join(root, "service.json")
 const secret = "smoke-secret"
 mkdirSync(configDir, { recursive: true })
@@ -127,6 +128,7 @@ function ok(condition, label) {
 }
 
 ok(!/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']\.\/app\.js["']/i.test(pageHtml), "插件页面主脚本可由 Magpie 内联")
+ok(pageApp.includes("metric-reward") && pageApp.includes("checkin.credit.toLocaleString()"), "签到奖励积分会显示在账号卡片")
 
 async function rpc(path, body, headers = {}) {
   const response = await fetch(`${started.baseUrl}${path}`, {
@@ -176,6 +178,7 @@ try {
   ok(calls.checkin[fakeTokens.claimed] === 1, "claimed 只请求一次")
   const afterCheck = readSnapshotFile(pageFile)
   ok(afterCheck.accounts.find((a) => a.id === claimedId).checkin.status === "claimed", "快照同步签到状态")
+  ok(afterCheck.accounts.find((a) => a.id === claimedId).checkin.credit === 100000 && afterCheck.accounts.find((a) => a.id === claimedId).checkin.streak === 7, "快照保留签到奖励和连续天数")
 
   const dup = await rpc("/api/request", { request: { id: "check-claimed-1", action: "checkin", accountId: claimedId, at: Date.now() + 1000 } })
   ok(dup.status === 200 && dup.data.id === "check-claimed-1" && dup.data.finishedAt === checkOne.data.finishedAt, "重复 id 返回原回执")
