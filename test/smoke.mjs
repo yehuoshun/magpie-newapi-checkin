@@ -37,7 +37,7 @@ const fakeTokens = {
   done: "mock-token-done",
   failed: "mock-token-failed",
 }
-const calls = { checkin: {}, order: [] }
+const calls = { checkin: {}, self: {}, order: [] }
 const userByToken = {
   [fakeTokens.claimed]: { id: 101, username: "mock-alice" },
   [fakeTokens.captcha]: { id: 102, username: "mock-bob" },
@@ -58,9 +58,11 @@ const fake = createServer(async (req, res) => {
       res.writeHead(401, { "content-type": "application/json" })
       return res.end(JSON.stringify({ success: false, message: "unauthorized" }))
     }
+    calls.self[token] = (calls.self[token] || 0) + 1
+    const balanceQuota = 1250000 + (calls.checkin[token] || 0) * 100000
     const payload = token === fakeTokens.failed
       ? { success: true, data: { id: user.id, username: user.username } }
-      : { success: true, data: { id: user.id, username: user.username, quota: 1250000, quota_per_unit: 500000 } }
+      : { success: true, data: { id: user.id, username: user.username, quota: balanceQuota, quota_per_unit: 500000 } }
     res.writeHead(200, { "content-type": "application/json" })
     return res.end(JSON.stringify(payload))
   }
@@ -179,6 +181,7 @@ try {
   const afterCheck = readSnapshotFile(pageFile)
   ok(afterCheck.accounts.find((a) => a.id === claimedId).checkin.status === "claimed", "快照同步签到状态")
   ok(afterCheck.accounts.find((a) => a.id === claimedId).checkin.credit === 100000 && afterCheck.accounts.find((a) => a.id === claimedId).checkin.streak === 7, "快照保留签到奖励和连续天数")
+  ok(afterCheck.accounts.find((a) => a.id === claimedId).balance === 2.7 && calls.self[fakeTokens.claimed] >= 2, "签到后重新读取并更新余额")
 
   const dup = await rpc("/api/request", { request: { id: "check-claimed-1", action: "checkin", accountId: claimedId, at: Date.now() + 1000 } })
   ok(dup.status === 200 && dup.data.id === "check-claimed-1" && dup.data.finishedAt === checkOne.data.finishedAt, "重复 id 返回原回执")
