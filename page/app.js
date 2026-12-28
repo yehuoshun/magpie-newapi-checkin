@@ -1,9 +1,11 @@
+import initialSnapshot from './data.js';
+
 const $ = (selector) => document.querySelector(selector);
 const els = {
   accounts: $('#accounts'), loading: $('#loading'), empty: $('#empty'), error: $('#error'), errorText: $('#error-text'), notice: $('#notice'),
   refresh: $('#refresh-btn'), retry: $('#retry-btn'), all: $('#checkin-all-btn'), accountCount: $('#account-count'), doneCount: $('#done-count'), pendingCount: $('#pending-count'), fetchedAt: $('#fetched-at')
 };
-let snapshot = null;
+let snapshot = normalizeSnapshot(initialSnapshot);
 let activeRequests = new Set();
 let allRequestActive = false;
 const SNAPSHOT_TIMEOUT_MS = 5000;
@@ -12,11 +14,43 @@ function bridge() {
   return window.magpie?.ready ? window.magpie : null;
 }
 
-async function api(path, options = {}) {
-  const response = await fetch(path, { ...options, headers: { Accept: 'application/json', ...(options.headers || {}) } });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || body.message || `请求失败（${response.status}）`);
-  return body;
+function normalizeSnapshot(value) {
+  const source = value?.snapshot || value?.data || value?.result || value || {};
+  return {
+    version: Number(source.version) || 1,
+    accounts: Array.isArray(source.accounts) ? source.accounts.filter((account) => account && typeof account.id === 'string') : [],
+    fetchedAt: source.fetchedAt || null,
+  };
+}
+
+function normalizeRpcResult(value) {
+  const source = value?.receipt || value?.response || value?.result || value || {};
+  return {
+    ...source,
+    ...(Array.isArray(value?.results) ? { results: value.results } : {}),
+    ...(value?.snapshot ? { snapshot: normalizeSnapshot(value.snapshot) } : {}),
+  };
+}
+
+function requestId() {
+  try { return crypto.randomUUID(); } catch { return `page-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+}
+
+async function rpc(action, fields = {}) {
+  const api = bridge()?.options;
+  if (!api || typeof api.set !== 'function') throw new Error('页面桥接尚未就绪，请刷新后重试');
+  const request = { id: requestId(), action, at: new Date().toISOString(), ...fields };
+  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('请求超时，请稍后重试')), SNAPSHOT_TIMEOUT_MS));
+  const call = (async () => {
+    const returned = await api.set({ request });
+    if (returned && typeof returned === 'object') return normalizeRpcResult(returned);
+    if (typeof api.get === 'function') {
+      const state = await api.get();
+      return normalizeRpcResult(state);
+    }
+    return {};
+  })();
+  return Promise.race([call, timeout]);
 }
 
 function safeBaseUrl(value) {
@@ -54,12 +88,12 @@ function setState(name) {
 }
 
 function renderSummary() {
-  const accounts = snapshot?.accounts || [];
+  const accounts = snapshot.accounts || [];
   const done = accounts.filter(({ checkin }) => ['done', 'claimed'].includes(checkin?.status)).length;
   els.accountCount.textContent = String(accounts.length);
   els.doneCount.textContent = String(done);
   els.pendingCount.textContent = String(accounts.length - done);
-  els.fetchedAt.textContent = formatTime(snapshot?.fetchedAt);
+  els.fetchedAt.textContent = formatTime(snapshot.fetchedAt);
 }
 
 function accountCard(account) {
@@ -73,41 +107,37 @@ function accountCard(account) {
   card.className = 'account-card';
   card.innerHTML = `<div class="card-head"><div class="site"><h2></h2><p></p></div><span class="status ${statusClass}">${statusText}</span></div><div class="card-body"><div class="metric"><span class="metric-label">余额</span><strong class="metric-value">${balance}</strong></div><div class="metric"><span class="metric-label">签到次数</span><strong class="metric-value">${checkin.streak == null ? '—' : checkin.streak}</strong></div></div><div class="card-message"><span class="message"></span><span class="card-time">最近尝试：${formatTime(checkin.lastAttemptAt)}</span></div><div class="card-actions"><button class="button button-primary checkin" type="button" ${busy || account.capabilities?.checkin === false ? 'disabled' : ''}>${busy ? '签到中…' : '签到'}</button><button class="button button-link open" type="button" ${!canOpen || busy ? 'disabled' : ''}>${manual ? '打开站点完成人工验证' : '打开站点'}</button></div>`;
   card.querySelector('h2').textContent = account.label || account.baseUrl || 'New API 账号';
-  card.querySelector('p').textContent = account.maskedId || account.username || '账号已脱敏';
-  card.querySelector('.message').textContent = checkin.message || (status === 'captcha' ? '完成验证后回到此页面重试签到。' : '暂无签到记录');
+  card.querySelector('p').textContent = account.maskedId || '账号已脱敏';
+  card.querySelector('.message').textContent = account.error || checkin.message || (status === 'captcha' ? '完成验证后回到此页面重试签到。' : '暂无签到记录');
   card.querySelector('.checkin').addEventListener('click', () => checkinOne(account.id));
   card.querySelector('.open').addEventListener('click', () => openSite(account, manual));
   return card;
 }
 
 function renderAccounts() {
-  const accounts = snapshot?.accounts || [];
+  const accounts = snapshot.accounts || [];
   els.accounts.replaceChildren(...accounts.map(accountCard));
   renderSummary();
   setState(accounts.length ? 'accounts' : 'empty');
 }
 
 async function loadSnapshot() {
-  snapshot = { accounts: [], fetchedAt: null };
   setNotice('');
-  renderAccounts();
   els.refresh.disabled = true;
+  if (!snapshot.accounts.length) setState('loading');
   try {
     if (window.magpie?.ready && typeof window.magpie.ready.then === 'function') await window.magpie.ready;
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('账号状态读取超时')), SNAPSHOT_TIMEOUT_MS));
-    snapshot = await Promise.race([api('/api/snapshot'), timeout]);
+    const result = await rpc('snapshot');
+    const next = result.snapshot || (result.accounts ? result : null);
+    if (next) snapshot = normalizeSnapshot(next);
     renderAccounts();
-  }
-  catch (error) {
-    if (error?.message === '账号状态读取超时') {
-      setNotice('当前没有账号；如果你刚添加了账号，请刷新插件后重试。');
-      renderAccounts();
-    } else {
+  } catch (error) {
+    if (snapshot.accounts.length) setNotice(error.message);
+    else {
       els.errorText.textContent = error.message;
       setState('error');
     }
-  }
-  finally { els.refresh.disabled = false; }
+  } finally { els.refresh.disabled = false; }
 }
 
 function applyResults(results = []) {
@@ -119,23 +149,29 @@ function applyResults(results = []) {
 async function checkinOne(accountId) {
   if (activeRequests.has(accountId) || allRequestActive) return;
   activeRequests.add(accountId); renderAccounts();
-  try { const result = await api('/api/checkin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId }) }); applyResults(result.results); }
-  catch (error) { setNotice(error.message); }
+  try {
+    const result = await rpc('checkin', { accountId, all: false });
+    applyResults(result.results || result.receipt?.results || []);
+    if (result.snapshot) snapshot = normalizeSnapshot(result.snapshot);
+  } catch (error) { setNotice(error.message); }
   finally { activeRequests.delete(accountId); renderAccounts(); }
 }
 
 async function checkinAll() {
   if (allRequestActive) return;
   allRequestActive = true; els.all.disabled = true; renderAccounts();
-  try { const result = await api('/api/checkin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ all: true }) }); applyResults(result.results); }
-  catch (error) { setNotice(error.message); }
+  try {
+    const result = await rpc('checkin', { all: true });
+    applyResults(result.results || result.receipt?.results || []);
+    if (result.snapshot) snapshot = normalizeSnapshot(result.snapshot);
+  } catch (error) { setNotice(error.message); }
   finally { allRequestActive = false; els.all.disabled = false; renderAccounts(); }
 }
 
 async function openSite(account, manual) {
   try {
-    const result = await api('/api/open-site', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId: account.id }) });
-    const url = safeBaseUrl(result.baseUrl);
+    const result = await rpc('openSite', { accountId: account.id });
+    const url = safeBaseUrl(result.baseUrl || result.receipt?.baseUrl || account.baseUrl);
     if (!url) { setNotice('该站点地址不可用，请刷新后重试。'); return; }
     const opened = bridge()?.open?.(url) ?? window.open(url, '_blank', 'noopener,noreferrer');
     if (!opened) setNotice('无法打开站点，请允许弹窗后重试。');
@@ -146,4 +182,4 @@ async function openSite(account, manual) {
 els.refresh.addEventListener('click', loadSnapshot);
 els.retry.addEventListener('click', loadSnapshot);
 els.all.addEventListener('click', checkinAll);
-loadSnapshot();
+renderAccounts();
