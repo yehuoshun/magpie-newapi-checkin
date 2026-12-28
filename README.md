@@ -39,6 +39,12 @@ magpie plugin login newapi-checkin
 
 `sk-...` 是模型 API Key，不是本插件登录用的访问令牌。
 
+## 独立签到中心页面
+
+安装插件后，在 Magpie 的插件页面打开“New API 签到中心”。页面会通过插件后台服务读取受控账号快照，展示各站点余额、脱敏账号标识、签到状态和最近消息，并提供单站点签到、全部签到、刷新和打开站点操作。页面服务只接受 Magpie sandbox 的 `Origin: null` 请求；访问令牌和 Cookie 不会进入页面响应。
+
+页面首次打开或账号变更后，点击页面右上角“刷新”读取最新账号状态。签到完成后也可以刷新余额；遇到 Cloudflare 状态时，先点击“打开站点完成人工验证”，完成验证后回到签到中心再次点击签到。
+
 ## Cloudflare 处理
 
 如果签到请求返回 Cloudflare HTML、`Just a moment...`、`cf-mitigated: challenge` 或 Turnstile 文案，插件会返回：
