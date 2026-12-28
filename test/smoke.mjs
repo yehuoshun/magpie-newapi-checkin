@@ -21,6 +21,7 @@ const configDir = join(root, "config")
 const pageFile = join(root, "page", "data.js")
 const pageFile2 = join(root, "page2", "data.js")
 const pageHtml = readFileSync(join(here, "..", "page", "index.html"), "utf8")
+const pageStyle = readFileSync(join(here, "..", "page", "style.css"), "utf8")
 const pageApp = readFileSync(join(here, "..", "page", "app.js"), "utf8")
 const lockFile = join(root, "service.json")
 const secret = "smoke-secret"
@@ -144,6 +145,7 @@ ok(!/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']\.\/app\.js["']/i.test(pa
 ok(pageApp.includes("metric-reward") && pageApp.includes("checkin.credit.toLocaleString()"), "签到奖励积分会显示在账号卡片")
 ok(pageApp.includes("const checkedIn = ['done', 'claimed'].includes(status)") && pageApp.includes("checkedIn || !canCheckin"), "已签到账号按钮改为已签到并禁用")
 ok(pageApp.includes("done: ['已签到', 'status-done']"), "已签到状态使用中文标签")
+ok(/\.shell\s*\{[^}]*width:\s*100%[^}]*max-width:\s*1520px/.test(pageStyle), "页面主容器占满宽度(避免内容集中在中间)")
 
 async function rpc(path, body, headers = {}) {
   const response = await fetch(`${started.baseUrl}${path}`, {
