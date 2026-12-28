@@ -1,4 +1,4 @@
-import { accountOf, jwtUserId, profileFrom, usd } from "./lib/auth.mjs"
+import { accountOf, defaultAccountLabel, jwtUserId, profileFrom, usd } from "./lib/auth.mjs"
 import { authHeaders, normalizeBaseUrl, nonEmptyString, requestJson, responseMessage } from "./lib/http.mjs"
 import { checkin, isCloudflareChallenge } from "./lib/checkin.mjs"
 import { createPageServiceFromClient } from "./lib/page.mjs"
@@ -65,7 +65,7 @@ async function verifyAccount(inputs) {
       token,
       userId: profile.id ?? userId,
       username: profile.username,
-      label: nonEmptyString(inputs.label),
+      label: defaultAccountLabel(baseUrl, profile.username, inputs.label),
       quotaPerUnit: profile.quotaPerUnit ?? 500000,
     },
   }

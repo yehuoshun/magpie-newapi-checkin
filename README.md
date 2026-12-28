@@ -35,7 +35,7 @@ magpie plugin login newapi-checkin
 | 站点地址 | 你的 New API 站点，例如 `https://api.example.com` |
 | 访问令牌 | New API 个人设置中生成的访问令牌 / JWT |
 | 用户 ID | 站点要求 `New-API-User` 时填写；通常可留空 |
-| 账号备注 | 可选，用于区分多个站点账号 |
+| 账号备注 | 可选；留空时自动使用“站点主机名 / 用户名”，例如 `api.example.com / alice` |
 
 `sk-...` 是模型 API Key，不是本插件登录用的访问令牌。
 
