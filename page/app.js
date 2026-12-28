@@ -113,7 +113,7 @@ function safeBaseUrl(value) {
 }
 
 function formatTime(value) {
-  if (!value) return '—';
+  if (!value) return '0';
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? String(value) : date.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
 }
