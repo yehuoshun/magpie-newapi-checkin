@@ -16,14 +16,14 @@ Magpie provider plugin for New API daily check-in and balance display.
 ## 安装
 
 ```bash
-magpie plugin add https://github.com/{{GITHUB_OWNER}}/magpie-newapi-checkin
+magpie plugin add https://github.com/yehuoshun/magpie-newapi-checkin
 magpie plugin login newapi-checkin
 ```
 
 也可以克隆后从本地安装：
 
 ```bash
-git clone https://github.com/{{GITHUB_OWNER}}/magpie-newapi-checkin.git
+git clone https://github.com/yehuoshun/magpie-newapi-checkin.git
 magpie plugin add ./magpie-newapi-checkin
 magpie plugin login newapi-checkin
 ```
