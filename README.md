@@ -51,7 +51,7 @@ magpie plugin login newapi-checkin
 
 后台服务是独立进程，不随 Magpie 宿主重启而退出（Windows 下通过 `Win32_Process.Create` 脱离 Job Object，其他平台使用 detached spawn），只监听 `127.0.0.1` 的随机端口，每个请求都必须携带锁文件中的随机密钥。锁文件 `newapi-checkin-service.json` 和日志 `newapi-checkin-service.log` 位于 Magpie 配置目录（默认 `~/.config/magpie`，可用环境变量 `NEWAPI_CHECKIN_CONFIG_DIR` 覆盖）。后台从同目录 `plugin-auth.json` 读取 `newapi-checkin`（含 `newapi-checkin#slot` 多账号）的登录信息；访问令牌和 Cookie 只在后台内存中使用，不会进入快照、回执或页面。
 
-页面首次打开或账号变更后，点击页面右上角“刷新”读取最新账号状态。签到完成后也可以刷新余额；遇到 Cloudflare 状态时，先点击“打开站点完成人工验证”，完成验证后回到签到中心再次点击签到。
+页面首次打开或账号变更后，点击页面右上角“刷新”读取最新账号状态与余额；刷新还会通过只读 `GET /api/user/checkin` 查询站点当天是否已签到（不会触发 POST 领取），因此在网站网页手动签到后点击“刷新”也会同步为已签到并更新余额。遇到 Cloudflare 状态时，先点击“打开站点完成人工验证”，完成验证后回到签到中心刷新或再次签到。
 
 仓库中的 `page/data.js` 只是空的公开快照模板；运行时真实快照由后台写入，不要把它提交进仓库。
 
