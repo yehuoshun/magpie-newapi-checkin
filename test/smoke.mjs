@@ -37,7 +37,8 @@ const fakeTokens = {
   done: "mock-token-done",
   failed: "mock-token-failed",
 }
-const calls = { checkin: {}, self: {}, order: [] }
+const calls = { checkin: {}, self: {}, status: 0, order: [] }
+const manualChecked = new Set()
 const userByToken = {
   [fakeTokens.claimed]: { id: 101, username: "mock-alice" },
   [fakeTokens.captcha]: { id: 102, username: "mock-bob" },
@@ -52,6 +53,16 @@ function countCall(token) {
 
 const fake = createServer(async (req, res) => {
   const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "")
+  if (req.method === "POST" && req.url === "/__mock/manual-checkin") {
+    manualChecked.add(token)
+    res.writeHead(200, { "content-type": "application/json" })
+    return res.end(JSON.stringify({ ok: true }))
+  }
+  if (req.method === "GET" && req.url === "/api/user/checkin") {
+    calls.status++
+    res.writeHead(200, { "content-type": "application/json" })
+    return res.end(JSON.stringify({ success: true, data: { enabled: true, stats: { checked_in_today: manualChecked.has(token) } } }))
+  }
   if (req.method === "GET" && req.url === "/api/user/self") {
     const user = userByToken[token]
     if (!user) {
@@ -59,7 +70,7 @@ const fake = createServer(async (req, res) => {
       return res.end(JSON.stringify({ success: false, message: "unauthorized" }))
     }
     calls.self[token] = (calls.self[token] || 0) + 1
-    const balanceQuota = 1250000 + (calls.checkin[token] || 0) * 100000
+    const balanceQuota = 1250000 + ((calls.checkin[token] || 0) + (manualChecked.has(token) ? 1 : 0)) * 100000
     const payload = token === fakeTokens.failed
       ? { success: true, data: { id: user.id, username: user.username } }
       : { success: true, data: { id: user.id, username: user.username, quota: balanceQuota, quota_per_unit: 500000 } }
@@ -193,6 +204,14 @@ try {
   ok(checkAll.status === 200 && checkAll.data.ok === true && checkAll.data.results?.length === 4, "全部签到返回 4 个结果")
   const statuses = checkAll.data.results.map((item) => item.status)
   ok(statuses.join(",") === "claimed,captcha,done,failed", `全部签到状态正确 (${statuses.join(",")})`)
+  const postsBeforeManual = calls.checkin[fakeTokens.captcha]
+  const balanceBeforeManual = readSnapshotFile(pageFile).accounts.find((a) => a.id === captchaId).balance
+  const mockManual = await fetch(`${baseUrl}/__mock/manual-checkin`, { method: "POST", headers: { authorization: `Bearer ${fakeTokens.captcha}` } })
+  ok(mockManual.status === 200, "模拟站点网页手动签到成功")
+  const afterManualRefresh = await rpc("/api/request", { request: { id: "snap-manual-1", action: "snapshot", at: Date.now() } })
+  const manualAccount = readSnapshotFile(pageFile).accounts.find((a) => a.id === captchaId)
+  ok(afterManualRefresh.status === 200 && manualAccount.checkin.status === "done" && manualAccount.checkin.message === "今天已在站点签到", "刷新只读查询同步网页手动签到状态")
+  ok(manualAccount.balance > balanceBeforeManual && calls.checkin[fakeTokens.captcha] === postsBeforeManual, "手动签到后刷新同时更新余额且不重复 POST 领取")
   ok(checkAll.data.results.find((item) => item.status === "done")?.message === "今天已经签到过了", "已签到回执文案使用中文")
   ok(checkAll.data.results[0].accountId === claimedId && checkAll.data.results[1].accountId === captchaId && checkAll.data.results[2].accountId === doneId && checkAll.data.results[3].accountId === failedId, "全部签到顺序与配置一致")
   ok(calls.checkin[fakeTokens.claimed] === 2 && calls.checkin[fakeTokens.captcha] === 1 && calls.checkin[fakeTokens.done] === 1 && calls.checkin[fakeTokens.failed] === 1, "全部签到每个账号请求一次")
