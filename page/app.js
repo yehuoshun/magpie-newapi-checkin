@@ -88,7 +88,10 @@ function renderAccounts() {
 
 async function loadSnapshot() {
   setState('loading'); setNotice(''); els.refresh.disabled = true;
-  try { snapshot = await api('/api/snapshot'); renderAccounts(); }
+  try {
+    if (window.magpie?.ready && typeof window.magpie.ready.then === 'function') await window.magpie.ready;
+    snapshot = await api('/api/snapshot'); renderAccounts();
+  }
   catch (error) { els.errorText.textContent = error.message; setState('error'); }
   finally { els.refresh.disabled = false; }
 }
