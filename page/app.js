@@ -1,7 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
 const els = {
   accounts: $('#accounts'), loading: $('#loading'), empty: $('#empty'), error: $('#error'), errorText: $('#error-text'), notice: $('#notice'),
-  addAccount: $('#add-account-btn'), emptyAddAccount: $('#empty-add-account-btn'), refresh: $('#refresh-btn'), retry: $('#retry-btn'), all: $('#checkin-all-btn'), accountCount: $('#account-count'), doneCount: $('#done-count'), pendingCount: $('#pending-count'), fetchedAt: $('#fetched-at')
+  refresh: $('#refresh-btn'), retry: $('#retry-btn'), all: $('#checkin-all-btn'), accountCount: $('#account-count'), doneCount: $('#done-count'), pendingCount: $('#pending-count'), fetchedAt: $('#fetched-at')
 };
 let snapshot = null;
 let activeRequests = new Set();
@@ -10,14 +10,6 @@ const SNAPSHOT_TIMEOUT_MS = 5000;
 
 function bridge() {
   return window.magpie?.ready ? window.magpie : null;
-}
-
-function addAccount() {
-  setNotice('请打开 Magpie → 插件 → New API 签到 → 登录，添加账号后返回本页并点击刷新。也可以运行：magpie plugin login newapi-checkin');
-  const currentBridge = bridge();
-  if (typeof currentBridge?.openPlugin === 'function') {
-    try { currentBridge.openPlugin('magpie-newapi-checkin'); } catch {}
-  }
 }
 
 async function api(path, options = {}) {
@@ -151,8 +143,6 @@ async function openSite(account, manual) {
   } catch (error) { setNotice(error.message); }
 }
 
-els.addAccount.addEventListener('click', addAccount);
-els.emptyAddAccount.addEventListener('click', addAccount);
 els.refresh.addEventListener('click', loadSnapshot);
 els.retry.addEventListener('click', loadSnapshot);
 els.all.addEventListener('click', checkinAll);
