@@ -1,4 +1,4 @@
-import { accountOf, jwtUserId, profileFrom } from "./lib/auth.mjs"
+import { accountOf, jwtUserId, profileFrom, usd } from "./lib/auth.mjs"
 import { authHeaders, normalizeBaseUrl, nonEmptyString, requestJson, responseMessage } from "./lib/http.mjs"
 import { checkin, isCloudflareChallenge } from "./lib/checkin.mjs"
 
@@ -122,11 +122,7 @@ const server = async ({ client } = {}) => ({
         const divisor = profile.quotaPerUnit || account.quotaPerUnit || 500000
         return {
           plan: profile.username || account.label || "New API",
-          balance: {
-            currency: "USD",
-            remaining: (profile.quota ?? 0) / divisor,
-            used: (profile.usedQuota ?? 0) / divisor,
-          },
+          balance: usd((profile.quota ?? 0) / divisor),
           windows: [],
         }
       } catch (error) {
