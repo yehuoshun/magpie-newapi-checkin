@@ -12,6 +12,7 @@ Magpie provider plugin for New API daily check-in and balance display.
 - 支持把 `session=...` 等 Cookie 作为登录凭据
 - 检测 Cloudflare Challenge、Turnstile 和 `cf_clearance` 前置验证，返回 `captcha` 状态
 - 不绕过 Cloudflare，不使用验证码打码或指纹伪造
+- 独立后台服务生成无凭据快照，签到页面在 Magpie 沙箱中通过 `options.set` RPC 与后台通信
 
 ## 安装
 
@@ -41,9 +42,18 @@ magpie plugin login newapi-checkin
 
 ## 独立签到中心页面
 
-安装插件后，在 Magpie 的插件页面打开“New API 签到中心”。页面会通过插件后台服务读取受控账号快照，展示各站点余额、脱敏账号标识、签到状态和最近消息，并提供单站点签到、全部签到、刷新和打开站点操作。页面服务只接受 Magpie sandbox 的 `Origin: null` 请求；访问令牌和 Cookie 不会进入页面响应。
+安装插件后，在 Magpie 的插件页面打开“New API 签到中心”。Magpie 的页面沙箱（`CSP connect-src 'none'`）没有网络访问权限，因此页面不再直接请求任何接口：
+
+1. 页面读取插件后台生成的公开快照 `page/data.js`，展示各站点余额、脱敏账号标识、签到状态和最近消息。
+2. 用户点击“刷新”“签到”“全部签到”或“打开站点”时，页面通过 `magpie.options.set({ request: { id, action, at, accountId?, all? } })` 发起请求，由宿主转发给独立后台服务。
+3. 后台服务处理请求后，把回执写入 `page/data.js` 的 `receipts`（保留最近 60 条），并把最新余额与签到状态写入 `accounts`。页面轮询该文件（`data.js?t=...`）获取回执；请求 id 相同只执行一次，重复请求返回原回执，重启后仍可去重。请求超过 10 分钟视为过期。
+4. `action` 支持 `snapshot`（刷新快照）、`checkin`（传 `accountId` 或 `all: true`）和 `openSite`（返回规范化后的站点地址）。页面一次只发一个请求，等回执或超时，不自动重放未完成的请求。
+
+后台服务是独立进程，不随 Magpie 宿主重启而退出（Windows 下通过 `Win32_Process.Create` 脱离 Job Object，其他平台使用 detached spawn），只监听 `127.0.0.1` 的随机端口，每个请求都必须携带锁文件中的随机密钥。锁文件 `newapi-checkin-service.json` 和日志 `newapi-checkin-service.log` 位于 Magpie 配置目录（默认 `~/.config/magpie`，可用环境变量 `NEWAPI_CHECKIN_CONFIG_DIR` 覆盖）。后台从同目录 `plugin-auth.json` 读取 `newapi-checkin`（含 `newapi-checkin#slot` 多账号）的登录信息；访问令牌和 Cookie 只在后台内存中使用，不会进入快照、回执或页面。
 
 页面首次打开或账号变更后，点击页面右上角“刷新”读取最新账号状态。签到完成后也可以刷新余额；遇到 Cloudflare 状态时，先点击“打开站点完成人工验证”，完成验证后回到签到中心再次点击签到。
+
+仓库中的 `page/data.js` 只是空的公开快照模板；运行时真实快照由后台写入，不要把它提交进仓库。
 
 ## Cloudflare 处理
 
@@ -59,7 +69,10 @@ captcha: 站点被 Cloudflare 拦截，请在网页中完成验证后手动签�
 
 ```bash
 npm run check
+npm test
 ```
+
+`npm run check` 对入口、库和测试脚本做语法检查；`npm test` 用本地 mock 账号启动模拟 New API 服务和独立后台进程，验证快照、签到、去重、过期请求、页面数据文件、后台重启恢复及 `ensureService` 拉起/附着，不需要真实账号或令牌。测试临时目录默认使用工作区根 `tmp/magpie-newapi-checkin/`，可用环境变量 `MAGPIE_SMOKE_TMP_DIR` 覆盖，运行结束后自动清理。
 
 项目只使用 Node.js 内置 API，不依赖额外 npm 包。请勿把真实访问令牌、Cookie 或 `cf_clearance` 写入仓库。
 

@@ -9,7 +9,10 @@
   "keywords": ["magpie", "magpie-plugin", "new-api", "one-api", "checkin"],
   "license": "MIT",
   "engines": { "node": ">=18" },
-  "scripts": { "check": "node --check index.mjs && node --check lib/http.mjs && node --check lib/auth.mjs && node --check lib/checkin.mjs && node --check lib/page.mjs && node --check lib/page-state.mjs" },
+  "scripts": {
+    "check": "node --check index.mjs && node --check lib/http.mjs && node --check lib/auth.mjs && node --check lib/checkin.mjs && node --check lib/page.mjs && node --check lib/page-state.mjs && node --check lib/backend.mjs && node --check test/smoke.mjs",
+    "test": "node test/smoke.mjs"
+  },
   "magpie": {
     "icon": "page/icon.svg",
     "page": {

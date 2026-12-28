@@ -1,11 +1,24 @@
+import { dirname, isAbsolute, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { homedir } from "node:os"
+
 import { accountOf, defaultAccountLabel, jwtUserId, profileFrom, usd } from "./lib/auth.mjs"
 import { authHeaders, normalizeBaseUrl, nonEmptyString, requestJson, responseMessage } from "./lib/http.mjs"
 import { checkin, isCloudflareChallenge } from "./lib/checkin.mjs"
-import { createPageServiceFromClient } from "./lib/page.mjs"
+import { ensureService, forwardRequest } from "./lib/backend.mjs"
 
 const PROVIDER = "newapi-checkin"
 const PROVIDER_NAME = "New API 签到"
 const PLACEHOLDER_API = "https://newapi-checkin.invalid/v1"
+const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
+const PAGE_FILE = join(PLUGIN_DIR, "page", "data.js")
+
+function resolveConfigDir(directory) {
+  const override = nonEmptyString(process.env.NEWAPI_CHECKIN_CONFIG_DIR)
+  if (override && isAbsolute(override)) return override
+  if (nonEmptyString(directory) && isAbsolute(directory)) return directory
+  return join(homedir(), ".config", "magpie")
+}
 
 const PROMPTS = [
   {
@@ -62,7 +75,6 @@ async function verifyAccount(inputs) {
     key: token,
     metadata: {
       baseUrl,
-      token,
       userId: profile.id ?? userId,
       username: profile.username,
       label: defaultAccountLabel(baseUrl, profile.username, inputs.label),
@@ -71,8 +83,20 @@ async function verifyAccount(inputs) {
   }
 }
 
-const server = async ({ client } = {}) => {
-  const page = await createPageServiceFromClient(client)
+const server = async ({ client, directory } = {}, options = {}) => {
+  const configDir = resolveConfigDir(directory)
+  ensureService({ configDir, pageFile: PAGE_FILE }).then(async (service) => {
+    if (options?.request) {
+      try {
+        await forwardRequest(service, options.request)
+      } catch (error) {
+        console.error(`[${PROVIDER}] 转发页面请求失败: ${String(error?.message || error).slice(0, 300)}`)
+      }
+    }
+  }).catch((error) => {
+    console.error(`[${PROVIDER}] 后台服务不可用: ${String(error?.message || error).slice(0, 300)}`)
+  })
+
   return {
   config: async (cfg) => {
     cfg.provider ??= {}
@@ -140,9 +164,6 @@ const server = async ({ client } = {}) => {
         return { outcome: "failed", message: String(error.message || error).slice(0, 300) }
       }
     },
-  },
-  page: {
-    service: page.handler,
   },
   }
 }
