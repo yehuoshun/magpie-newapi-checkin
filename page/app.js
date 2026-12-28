@@ -6,6 +6,7 @@ const els = {
 let snapshot = null;
 let activeRequests = new Set();
 let allRequestActive = false;
+const SNAPSHOT_TIMEOUT_MS = 5000;
 
 function bridge() {
   return window.magpie?.ready ? window.magpie : null;
@@ -90,9 +91,20 @@ async function loadSnapshot() {
   setState('loading'); setNotice(''); els.refresh.disabled = true;
   try {
     if (window.magpie?.ready && typeof window.magpie.ready.then === 'function') await window.magpie.ready;
-    snapshot = await api('/api/snapshot'); renderAccounts();
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('账号状态读取超时')), SNAPSHOT_TIMEOUT_MS));
+    snapshot = await Promise.race([api('/api/snapshot'), timeout]);
+    renderAccounts();
   }
-  catch (error) { els.errorText.textContent = error.message; setState('error'); }
+  catch (error) {
+    if (error?.message === '账号状态读取超时') {
+      snapshot = { accounts: [], fetchedAt: new Date().toISOString() };
+      setNotice('当前没有账号；如果你刚添加了账号，请刷新插件后重试。');
+      renderAccounts();
+    } else {
+      els.errorText.textContent = error.message;
+      setState('error');
+    }
+  }
   finally { els.refresh.disabled = false; }
 }
 
