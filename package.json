@@ -1,0 +1,16 @@
+{
+  "name": "magpie-newapi-checkin",
+  "version": "0.1.0",
+  "description": "Magpie provider plugin for New API daily check-in and balance",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "files": ["index.mjs", "lib", "README.md", "LICENSE"],
+  "keywords": ["magpie", "magpie-plugin", "new-api", "one-api", "checkin"],
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": { "check": "node --check index.mjs && node --check lib/http.mjs && node --check lib/auth.mjs && node --check lib/checkin.mjs" },
+  "magpie": {
+    "icon": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M18 33l9 9 19-20' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+  }
+}
