@@ -79,7 +79,7 @@ const fake = createServer(async (req, res) => {
     }
     res.writeHead(200, { "content-type": "application/json" })
     if (token === fakeTokens.done) {
-      return res.end(JSON.stringify({ success: false, message: "今日已签到" }))
+      return res.end(JSON.stringify({ success: false, message: "Already checked in today" }))
     }
     return res.end(JSON.stringify({ success: true, message: "签到成功", data: { quota_awarded: 100000, streak: 7 } }))
   }
@@ -131,6 +131,8 @@ function ok(condition, label) {
 
 ok(!/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']\.\/app\.js["']/i.test(pageHtml), "插件页面主脚本可由 Magpie 内联")
 ok(pageApp.includes("metric-reward") && pageApp.includes("checkin.credit.toLocaleString()"), "签到奖励积分会显示在账号卡片")
+ok(pageApp.includes("const checkedIn = ['done', 'claimed'].includes(status)") && pageApp.includes("checkedIn || !canCheckin"), "已签到账号按钮改为已签到并禁用")
+ok(pageApp.includes("done: ['已签到', 'status-done']"), "已签到状态使用中文标签")
 
 async function rpc(path, body, headers = {}) {
   const response = await fetch(`${started.baseUrl}${path}`, {
@@ -191,6 +193,7 @@ try {
   ok(checkAll.status === 200 && checkAll.data.ok === true && checkAll.data.results?.length === 4, "全部签到返回 4 个结果")
   const statuses = checkAll.data.results.map((item) => item.status)
   ok(statuses.join(",") === "claimed,captcha,done,failed", `全部签到状态正确 (${statuses.join(",")})`)
+  ok(checkAll.data.results.find((item) => item.status === "done")?.message === "今天已经签到过了", "已签到回执文案使用中文")
   ok(checkAll.data.results[0].accountId === claimedId && checkAll.data.results[1].accountId === captchaId && checkAll.data.results[2].accountId === doneId && checkAll.data.results[3].accountId === failedId, "全部签到顺序与配置一致")
   ok(calls.checkin[fakeTokens.claimed] === 2 && calls.checkin[fakeTokens.captcha] === 1 && calls.checkin[fakeTokens.done] === 1 && calls.checkin[fakeTokens.failed] === 1, "全部签到每个账号请求一次")
 

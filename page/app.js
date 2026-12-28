@@ -120,7 +120,7 @@ function formatTime(value) {
 
 function statusInfo(checkin = {}) {
   const status = checkin.status || 'idle';
-  const map = { done: ['已完成', 'status-done'], claimed: ['已签到', 'status-claimed'], captcha: ['需人工验证', 'status-captcha'], failed: ['失败', 'status-failed'], in_progress: ['签到中', 'status-claimed'] };
+  const map = { done: ['已签到', 'status-done'], claimed: ['已签到', 'status-claimed'], captcha: ['需人工验证', 'status-captcha'], failed: ['失败', 'status-failed'], in_progress: ['签到中', 'status-claimed'] };
   return [status, ...(map[status] || ['待签到', 'status-idle'])];
 }
 
@@ -195,8 +195,9 @@ function accountCard(account) {
   card.querySelector('.message').textContent = account.error || checkin.message || (status === 'captcha' ? '完成验证后回到此页面重试签到。' : '暂无签到记录');
   card.querySelector('.card-time').textContent = `最近尝试：${formatTime(checkin.lastAttemptAt)}`;
   const checkinButton = card.querySelector('.checkin');
-  checkinButton.textContent = checkinPending ? '签到中…' : '签到';
-  checkinButton.disabled = busy || !canCheckin;
+  const checkedIn = ['done', 'claimed'].includes(status);
+  checkinButton.textContent = checkinPending ? '签到中…' : (checkedIn ? '已签到' : '签到');
+  checkinButton.disabled = busy || checkedIn || !canCheckin;
   const openButton = card.querySelector('.open');
   openButton.textContent = openPending ? '打开中…' : (manual ? '打开站点完成人工验证' : '打开站点');
   openButton.disabled = busy || !canOpen;
