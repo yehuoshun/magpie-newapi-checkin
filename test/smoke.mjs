@@ -93,7 +93,7 @@ const fake = createServer(async (req, res) => {
     if (token === fakeTokens.done) {
       return res.end(JSON.stringify({ success: false, message: "Already checked in today" }))
     }
-    return res.end(JSON.stringify({ success: true, message: "签到成功", data: { quota_awarded: 100000, streak: 7 } }))
+    return res.end(JSON.stringify({ success: true, message: "Check-in successful", data: { quota_awarded: 100000, streak: 7 } }))
   }
   res.writeHead(404, { "content-type": "application/json" })
   res.end(JSON.stringify({ error: "not found" }))
@@ -192,9 +192,10 @@ try {
   const checkOne = await rpc("/api/request", { request: { id: "check-claimed-1", action: "checkin", accountId: claimedId, at: Date.now() } })
   ok(checkOne.status === 200 && checkOne.data.ok === true, "单账号签到回执成功")
   ok(checkOne.data.results?.[0]?.status === "claimed" && checkOne.data.results[0].credit === 100000 && checkOne.data.results[0].streak === 7, "claimed 字段正确")
+  ok(checkOne.data.results?.[0]?.message === "签到成功", "英文 Check-in successful 回执显示为中文")
   ok(calls.checkin[fakeTokens.claimed] === 1, "claimed 只请求一次")
   const afterCheck = readSnapshotFile(pageFile)
-  ok(afterCheck.accounts.find((a) => a.id === claimedId).checkin.status === "claimed", "快照同步签到状态")
+  ok(afterCheck.accounts.find((a) => a.id === claimedId).checkin.status === "claimed" && afterCheck.accounts.find((a) => a.id === claimedId).checkin.message === "签到成功", "快照同步签到状态且成功文案为中文")
   ok(afterCheck.accounts.find((a) => a.id === claimedId).checkin.credit === 100000 && afterCheck.accounts.find((a) => a.id === claimedId).checkin.streak === 7, "快照保留签到奖励和连续天数")
   ok(afterCheck.accounts.find((a) => a.id === claimedId).balance === 2.7 && calls.self[fakeTokens.claimed] >= 2, "签到后重新读取并更新余额")
 
