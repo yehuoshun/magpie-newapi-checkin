@@ -52,6 +52,19 @@ function countCall(token) {
   calls.order.push(token)
 }
 
+function dateKey(offsetDays = 0) {
+  const date = new Date()
+  date.setDate(date.getDate() + offsetDays)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+
+function mockRecords(token) {
+  let offsets = []
+  if (token === fakeTokens.done) offsets = [-1, -2, -3]
+  else if (token === fakeTokens.captcha) offsets = manualChecked.has(token) ? [0, -1] : [-1]
+  return offsets.map((offset) => ({ checkin_date: dateKey(offset), quota_awarded: 100 }))
+}
+
 const fake = createServer(async (req, res) => {
   const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "")
   if (req.method === "POST" && req.url === "/__mock/manual-checkin") {
@@ -59,10 +72,12 @@ const fake = createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "application/json" })
     return res.end(JSON.stringify({ ok: true }))
   }
-  if (req.method === "GET" && req.url === "/api/user/checkin") {
+  if (req.method === "GET" && req.url.startsWith("/api/user/checkin")) {
     calls.status++
+    const month = new URL(req.url, "http://mock").searchParams.get("month") || dateKey(0).slice(0, 7)
+    const records = mockRecords(token).filter((item) => item.checkin_date.startsWith(month))
     res.writeHead(200, { "content-type": "application/json" })
-    return res.end(JSON.stringify({ success: true, data: { enabled: true, stats: { checked_in_today: manualChecked.has(token) } } }))
+    return res.end(JSON.stringify({ success: true, data: { enabled: true, stats: { checked_in_today: manualChecked.has(token), records } } }))
   }
   if (req.method === "GET" && req.url === "/api/user/self") {
     const user = userByToken[token]
@@ -177,6 +192,7 @@ try {
   ok(!snapshot.accounts.some((a) => a.label === "should-not-appear"), "忽略其他 provider")
   const byLabel = Object.fromEntries(snapshot.accounts.map((a) => [a.label, a]))
   ok(byLabel["mock-claimed"].balance === 2.5, "余额数值正确")
+  ok(byLabel["mock-done"].checkin.streak === 3, "刷新按签到记录推算连续签到天数")
   ok(byLabel["mock-failed"].balance === null && /未返回余额/.test(byLabel["mock-failed"].error || ""), "余额缺失时返回错误")
   ok(snapshot.receipts.some((r) => r.id === "snap-1" && r.action === "snapshot" && r.ok === true), "快照包含 snapshot 回执")
   const text = JSON.stringify(snapshot)
@@ -216,6 +232,7 @@ try {
   const afterManualRefresh = await rpc("/api/request", { request: { id: "snap-manual-1", action: "snapshot", at: Date.now() } })
   const manualAccount = readSnapshotFile(pageFile).accounts.find((a) => a.id === captchaId)
   ok(afterManualRefresh.status === 200 && manualAccount.checkin.status === "done" && manualAccount.checkin.message === "今天已在站点签到", "刷新只读查询同步网页手动签到状态")
+  ok(manualAccount.checkin.streak === 2, "手动签到后刷新显示连续签到天数")
   ok(manualAccount.balance > balanceBeforeManual && calls.checkin[fakeTokens.captcha] === postsBeforeManual, "手动签到后刷新同时更新余额且不重复 POST 领取")
   ok(checkAll.data.results.find((item) => item.status === "done")?.message === "今天已经签到过了", "已签到回执文案使用中文")
   ok(checkAll.data.results[0].accountId === claimedId && checkAll.data.results[1].accountId === captchaId && checkAll.data.results[2].accountId === doneId && checkAll.data.results[3].accountId === failedId, "全部签到顺序与配置一致")
