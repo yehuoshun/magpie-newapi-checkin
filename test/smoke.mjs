@@ -264,6 +264,7 @@ try {
   claimedEntry.checkin = { status: "claimed", message: "Check-in successful", credit: 100000, streak: 7, lastAttemptAt: yesterday }
   doneEntry.checkin = { status: "done", message: "今天已经签到过了", lastAttemptAt: yesterday }
   started.backend.publish()
+  ok(readSnapshotFile(pageFile).accounts.find((a) => a.id === claimedId).checkin.message === "签到成功", "已存英文 Check-in successful 在快照中显示为中文")
   const balanceBeforeStale = readSnapshotFile(pageFile).accounts.find((a) => a.id === claimedId).balance
   const staleRefresh = await rpc("/api/request", { request: { id: "snap-stale-1", action: "snapshot", at: Date.now() } })
   const refreshed = readSnapshotFile(pageFile)
