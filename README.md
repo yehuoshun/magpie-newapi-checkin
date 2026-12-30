@@ -65,6 +65,15 @@ captcha: 站点被 Cloudflare 拦截，请在网页中完成验证后手动签�
 
 插件不会绕过 Cloudflare。站点管理员需要对签到接口做最小范围的 API 放行；普通用户只能在真实浏览器完成验证后手动签到。
 
+## 发版
+
+发版由 GitHub Actions 自动完成，工作流见 `.github/workflows/release.yml`：
+
+1. 修改 `package.json` 的 `version`（例如 `0.1.1`），提交并推送到 `main`。
+2. 推送对应的版本标签：`git tag v0.1.1 && git push origin v0.1.1`。
+3. 工作流会校验标签与 `package.json` 版本一致，运行 `npm run check` 和 `npm test`，用 `npm pack` 打包，并在 GitHub Releases 创建同名 Release（附 `magpie-newapi-checkin-<version>.tgz` 和自动生成的更新说明）。
+4. 也可以在 GitHub Actions 页面手动运行 `Release` 工作流，按所选分支的 `package.json` 版本创建或更新 Release。
+
 ## 开发
 
 ```bash
