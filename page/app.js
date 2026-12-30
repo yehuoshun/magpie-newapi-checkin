@@ -200,7 +200,7 @@ function accountCard(account) {
   checkinButton.textContent = checkinPending ? '签到中…' : (checkedIn ? '已签到' : '签到');
   checkinButton.disabled = busy || checkedIn || !canCheckin;
   const refreshButton = card.querySelector('.card-refresh');
-  refreshButton.textContent = refreshPending ? '刷新中…' : '刷新';
+  refreshButton.textContent = refreshPending ? '刷新中…' : '刷新此站';
   refreshButton.disabled = busy;
   refreshButton.addEventListener('click', () => { refresh(account.id); });
   const openButton = card.querySelector('.open');
@@ -517,7 +517,7 @@ function refresh(accountId) {
     void sendRequest('snapshot', { accountId });
     return;
   }
-  setNotice('正在刷新账号状态，等待后台回执…');
+  setNotice('正在刷新全部站点状态，等待后台回执…');
   void sendRequest('snapshot', {});
 }
 

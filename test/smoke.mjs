@@ -146,6 +146,7 @@ ok(pageApp.includes("metric-reward") && pageApp.includes("checkin.credit.toLocal
 ok(pageApp.includes("const checkedIn = ['done', 'claimed'].includes(status)") && pageApp.includes("checkedIn || !canCheckin"), "已签到账号按钮改为已签到并禁用")
 ok(pageApp.includes("done: ['已签到', 'status-done']"), "已签到状态使用中文标签")
 ok(pageApp.includes("card-refresh") && pageApp.includes("refresh(account.id)"), "站点卡片提供单站点刷新按钮")
+ok(pageHtml.includes(">全部刷新<") && pageApp.includes("'刷新此站'"), "刷新按钮文案区分全部刷新与单站点刷新")
 ok(/\.shell\s*\{[^}]*width:\s*100%[^}]*max-width:\s*1520px/.test(pageStyle), "页面主容器占满宽度(避免内容集中在中间)")
 
 async function rpc(path, body, headers = {}) {
