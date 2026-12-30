@@ -257,6 +257,20 @@ try {
   ok(replay.status === 200 && replay.data.finishedAt === checkOne.data.finishedAt, "重启后重复 id 仍返回原回执")
   ok(calls.checkin[fakeTokens.claimed] === 2, "重启后重复 id 不重复执行")
 
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const claimedEntry = started.backend.state.accounts.get(claimedId)
+  const doneEntry = started.backend.state.accounts.get(doneId)
+  claimedEntry.checkin = { status: "claimed", message: "Check-in successful", credit: 100000, streak: 7, lastAttemptAt: yesterday }
+  doneEntry.checkin = { status: "done", message: "今天已经签到过了", lastAttemptAt: yesterday }
+  started.backend.publish()
+  const balanceBeforeStale = readSnapshotFile(pageFile).accounts.find((a) => a.id === claimedId).balance
+  const staleRefresh = await rpc("/api/request", { request: { id: "snap-stale-1", action: "snapshot", at: Date.now() } })
+  const refreshed = readSnapshotFile(pageFile)
+  ok(staleRefresh.status === 200 && staleRefresh.data.ok === true, "刷新快照回执成功")
+  ok(refreshed.accounts.find((a) => a.id === claimedId).checkin.status === "idle", "跨天残留 claimed 在刷新后清除")
+  ok(refreshed.accounts.find((a) => a.id === doneId).checkin.status === "idle", "跨天残留 done 在刷新后清除")
+  ok(!refreshed.accounts.find((a) => a.id === claimedId).checkin.credit && refreshed.accounts.find((a) => a.id === claimedId).balance === balanceBeforeStale, "清除残留状态时保留余额")
+
   await started.stop()
   await new Promise((resolve) => started.server.close(resolve))
 
