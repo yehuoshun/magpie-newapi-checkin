@@ -172,6 +172,7 @@ function accountCard(account) {
   const pending = pendingRequest;
   const busy = !!pending;
   const checkinPending = pending && pending.action === 'checkin' && (pending.all === true || pending.accountId === account.id);
+  const refreshPending = pending && pending.action === 'snapshot' && pending.accountId === account.id;
   const openPending = pending && pending.action === 'openSite' && pending.accountId === account.id;
   const canCheckin = account.capabilities?.checkin !== false;
   const canOpen = account.capabilities?.openSite !== false;
@@ -179,7 +180,7 @@ function accountCard(account) {
   const balance = account.balance == null ? '不可用' : `${Number(account.balance).toFixed(2)} ${account.currency || 'USD'}`;
   const card = document.createElement('article');
   card.className = 'account-card';
-  card.innerHTML = '<div class="card-head"><div class="site"><h2></h2><p></p></div><span class="status"></span></div><div class="card-body"><div class="metric"><span class="metric-label">余额</span><strong class="metric-value balance"></strong></div><div class="metric"><span class="metric-label">连续签到（天）</span><strong class="metric-value streak"></strong></div><div class="metric metric-reward" hidden><span class="metric-label">本次奖励</span><strong class="metric-value reward"></strong></div></div><div class="card-message"><span class="message"></span><span class="card-time"></span></div><div class="card-actions"><button class="button button-primary checkin" type="button"></button><button class="button button-link open" type="button"></button></div></article>';
+  card.innerHTML = '<div class="card-head"><div class="site"><h2></h2><p></p></div><div class="card-head-meta"><span class="status"></span><button class="button button-quiet card-refresh" type="button" title="仅刷新该站点的余额与签到状态（不触发签到）"></button></div></div><div class="card-body"><div class="metric"><span class="metric-label">余额</span><strong class="metric-value balance"></strong></div><div class="metric"><span class="metric-label">连续签到（天）</span><strong class="metric-value streak"></strong></div><div class="metric metric-reward" hidden><span class="metric-label">本次奖励</span><strong class="metric-value reward"></strong></div></div><div class="card-message"><span class="message"></span><span class="card-time"></span></div><div class="card-actions"><button class="button button-primary checkin" type="button"></button><button class="button button-link open" type="button"></button></div></article>';
   card.querySelector('h2').textContent = account.label || account.baseUrl || 'New API 账号';
   card.querySelector('p').textContent = account.maskedId || account.username || '账号已脱敏';
   const statusNode = card.querySelector('.status');
@@ -198,6 +199,10 @@ function accountCard(account) {
   const checkedIn = ['done', 'claimed'].includes(status);
   checkinButton.textContent = checkinPending ? '签到中…' : (checkedIn ? '已签到' : '签到');
   checkinButton.disabled = busy || checkedIn || !canCheckin;
+  const refreshButton = card.querySelector('.card-refresh');
+  refreshButton.textContent = refreshPending ? '刷新中…' : '刷新';
+  refreshButton.disabled = busy;
+  refreshButton.addEventListener('click', () => { refresh(account.id); });
   const openButton = card.querySelector('.open');
   openButton.textContent = openPending ? '打开中…' : (manual ? '打开站点完成人工验证' : '打开站点');
   openButton.disabled = busy || !canOpen;
@@ -209,7 +214,7 @@ function accountCard(account) {
 function renderAccounts() {
   const accounts = snapshot.accounts || [];
   const pending = pendingRequest;
-  const refreshing = pending?.action === 'snapshot';
+  const refreshing = pending?.action === 'snapshot' && !pending.accountId;
   renderSummary();
   els.refresh.disabled = !!pending;
   els.retry.disabled = !!pending;
@@ -505,8 +510,13 @@ async function sendRequest(action, fields = {}, context = {}) {
   }
 }
 
-function refresh() {
+function refresh(accountId) {
   if (pendingRequest) return;
+  if (typeof accountId === 'string' && accountId) {
+    setNotice('正在刷新该站点状态，等待后台回执…');
+    void sendRequest('snapshot', { accountId });
+    return;
+  }
   setNotice('正在刷新账号状态，等待后台回执…');
   void sendRequest('snapshot', {});
 }
@@ -610,8 +620,8 @@ async function init() {
   }
 }
 
-els.refresh.addEventListener('click', refresh);
-els.retry.addEventListener('click', refresh);
+els.refresh.addEventListener('click', () => refresh());
+els.retry.addEventListener('click', () => refresh());
 els.all.addEventListener('click', checkinAll);
 
 document.addEventListener('visibilitychange', () => {

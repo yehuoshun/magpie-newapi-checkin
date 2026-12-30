@@ -145,6 +145,7 @@ ok(!/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']\.\/app\.js["']/i.test(pa
 ok(pageApp.includes("metric-reward") && pageApp.includes("checkin.credit.toLocaleString()"), "签到奖励积分会显示在账号卡片")
 ok(pageApp.includes("const checkedIn = ['done', 'claimed'].includes(status)") && pageApp.includes("checkedIn || !canCheckin"), "已签到账号按钮改为已签到并禁用")
 ok(pageApp.includes("done: ['已签到', 'status-done']"), "已签到状态使用中文标签")
+ok(pageApp.includes("card-refresh") && pageApp.includes("refresh(account.id)"), "站点卡片提供单站点刷新按钮")
 ok(/\.shell\s*\{[^}]*width:\s*100%[^}]*max-width:\s*1520px/.test(pageStyle), "页面主容器占满宽度(避免内容集中在中间)")
 
 async function rpc(path, body, headers = {}) {
@@ -218,6 +219,17 @@ try {
   ok(checkAll.data.results.find((item) => item.status === "done")?.message === "今天已经签到过了", "已签到回执文案使用中文")
   ok(checkAll.data.results[0].accountId === claimedId && checkAll.data.results[1].accountId === captchaId && checkAll.data.results[2].accountId === doneId && checkAll.data.results[3].accountId === failedId, "全部签到顺序与配置一致")
   ok(calls.checkin[fakeTokens.claimed] === 2 && calls.checkin[fakeTokens.captcha] === 1 && calls.checkin[fakeTokens.done] === 1 && calls.checkin[fakeTokens.failed] === 1, "全部签到每个账号请求一次")
+
+  const beforeSingle = { status: calls.status, self: { ...calls.self } }
+  await fetch(`${baseUrl}/__mock/manual-checkin`, { method: "POST", headers: { authorization: `Bearer ${fakeTokens.failed}` } })
+  const singleRefresh = await rpc("/api/request", { request: { id: "snap-failed-1", action: "snapshot", accountId: failedId, at: Date.now() } })
+  const afterSingle = readSnapshotFile(pageFile)
+  ok(singleRefresh.status === 200 && singleRefresh.data.ok === true && singleRefresh.data.accountId === failedId, "单站点刷新回执成功")
+  ok(afterSingle.accounts.find((a) => a.id === failedId).checkin.status === "done", "单站点刷新同步该站点签到状态")
+  ok((calls.self[fakeTokens.failed] || 0) === (beforeSingle.self[fakeTokens.failed] || 0) + 1 && (calls.self[fakeTokens.claimed] || 0) === (beforeSingle.self[fakeTokens.claimed] || 0) && (calls.self[fakeTokens.captcha] || 0) === (beforeSingle.self[fakeTokens.captcha] || 0) && (calls.self[fakeTokens.done] || 0) === (beforeSingle.self[fakeTokens.done] || 0), "单站点刷新只读取该站点余额")
+  ok(calls.status === beforeSingle.status + 1, "单站点刷新只查询该站点签到状态")
+  const singleUnknown = await rpc("/api/request", { request: { id: "snap-unknown-1", action: "snapshot", accountId: "unknown-id", at: Date.now() } })
+  ok(singleUnknown.status === 200 && singleUnknown.data.ok === false && singleUnknown.data.error === "未知账号", "单站点刷新未知账号返回错误")
 
   const concurrentid = randomUUID()
   const [c1, c2] = await Promise.all([

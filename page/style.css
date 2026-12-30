@@ -52,6 +52,8 @@ h1 { margin: 0; font-size: clamp(22px, 4vw, 30px); letter-spacing: -.03em; }
 .accounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
 .account-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
 .card-head { display: flex; justify-content: space-between; gap: 10px; padding: 16px 16px 12px; }
+.card-head-meta { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 6px; }
+.card-refresh { min-height: 24px; padding: 0 9px; border-radius: 999px; font-size: 11px; line-height: 1; white-space: nowrap; }
 .site { min-width: 0; }
 .site h2 { margin: 0 0 3px; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site p { margin: 0; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
