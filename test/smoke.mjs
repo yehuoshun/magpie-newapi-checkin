@@ -12,6 +12,7 @@ import {
   readSnapshotFile,
   startBackendServer,
 } from "../lib/backend.mjs"
+import { fetchCheckinStatus } from "../lib/checkin.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const workspaceRoot = resolve(here, "..", "..", "..")
@@ -38,7 +39,7 @@ const fakeTokens = {
   done: "mock-token-done",
   failed: "mock-token-failed",
 }
-const calls = { checkin: {}, self: {}, status: 0, order: [] }
+const calls = { checkin: {}, self: {}, status: 0, statusByToken: {}, order: [] }
 const manualChecked = new Set()
 const userByToken = {
   [fakeTokens.claimed]: { id: 101, username: "mock-alice" },
@@ -74,6 +75,7 @@ const fake = createServer(async (req, res) => {
   }
   if (req.method === "GET" && req.url.startsWith("/api/user/checkin")) {
     calls.status++
+    calls.statusByToken[token] = (calls.statusByToken[token] || 0) + 1
     const month = new URL(req.url, "http://mock").searchParams.get("month") || dateKey(0).slice(0, 7)
     const records = mockRecords(token).filter((item) => item.checkin_date.startsWith(month))
     res.writeHead(200, { "content-type": "application/json" })
@@ -238,14 +240,17 @@ try {
   ok(checkAll.data.results[0].accountId === claimedId && checkAll.data.results[1].accountId === captchaId && checkAll.data.results[2].accountId === doneId && checkAll.data.results[3].accountId === failedId, "全部签到顺序与配置一致")
   ok(calls.checkin[fakeTokens.claimed] === 2 && calls.checkin[fakeTokens.captcha] === 1 && calls.checkin[fakeTokens.done] === 1 && calls.checkin[fakeTokens.failed] === 1, "全部签到每个账号请求一次")
 
-  const beforeSingle = { status: calls.status, self: { ...calls.self } }
+  const beforeSingle = { status: calls.status, statusByToken: { ...calls.statusByToken }, self: { ...calls.self } }
   await fetch(`${baseUrl}/__mock/manual-checkin`, { method: "POST", headers: { authorization: `Bearer ${fakeTokens.failed}` } })
   const singleRefresh = await rpc("/api/request", { request: { id: "snap-failed-1", action: "snapshot", accountId: failedId, at: Date.now() } })
   const afterSingle = readSnapshotFile(pageFile)
   ok(singleRefresh.status === 200 && singleRefresh.data.ok === true && singleRefresh.data.accountId === failedId, "单站点刷新回执成功")
   ok(afterSingle.accounts.find((a) => a.id === failedId).checkin.status === "done", "单站点刷新同步该站点签到状态")
   ok((calls.self[fakeTokens.failed] || 0) === (beforeSingle.self[fakeTokens.failed] || 0) + 1 && (calls.self[fakeTokens.claimed] || 0) === (beforeSingle.self[fakeTokens.claimed] || 0) && (calls.self[fakeTokens.captcha] || 0) === (beforeSingle.self[fakeTokens.captcha] || 0) && (calls.self[fakeTokens.done] || 0) === (beforeSingle.self[fakeTokens.done] || 0), "单站点刷新只读取该站点余额")
-  ok(calls.status === beforeSingle.status + 1, "单站点刷新只查询该站点签到状态")
+  const touchedOtherStatus = [fakeTokens.claimed, fakeTokens.captcha, fakeTokens.done].some((token) => (calls.statusByToken[token] || 0) !== (beforeSingle.statusByToken[token] || 0))
+  const failedStatusDelta = (calls.statusByToken[fakeTokens.failed] || 0) - (beforeSingle.statusByToken[fakeTokens.failed] || 0)
+  // 当月一次查询；今天恰为 1 号且需要回查上月记录判断连续天数时多一次，日期与跨月不影响本断言。
+  ok(!touchedOtherStatus && failedStatusDelta >= 1 && failedStatusDelta <= 2, "单站点刷新只查询该站点签到状态")
   const singleUnknown = await rpc("/api/request", { request: { id: "snap-unknown-1", action: "snapshot", accountId: "unknown-id", at: Date.now() } })
   ok(singleUnknown.status === 200 && singleUnknown.data.ok === false && singleUnknown.data.error === "未知账号", "单站点刷新未知账号返回错误")
 
@@ -321,6 +326,29 @@ try {
   ok(Array.isArray(spawnedData?.accounts) && spawnedData.receipts.some((r) => r.id === "spawn-snap-1"), "独立后台写入 page/data.js")
   const again = await ensureService({ configDir: emptyConfig, pageFile: spawnedPage, lockFile: spawnedLock })
   ok(again.port === service.port, "重复 ensureService 附着同一后台")
+
+  // 连续签到天数推算：固定日期验证站点已标记今天签到但记录尚未落盘时今天也计入，以及跨月回查上月记录。
+  async function probeStreak(nowMs, recordsByMonth) {
+    const nowDate = new Date(nowMs)
+    const todayMonth = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}`
+    const streakServer = createServer((req, res) => {
+      const month = new URL(req.url, "http://mock").searchParams.get("month") || todayMonth
+      const records = (recordsByMonth[month] || []).map((date) => ({ checkin_date: date }))
+      res.writeHead(200, { "content-type": "application/json" })
+      res.end(JSON.stringify({ success: true, data: { stats: { checked_in_today: true, records } } }))
+    })
+    await new Promise((resolve) => streakServer.listen(0, "127.0.0.1", resolve))
+    try {
+      const account = { id: "streak-probe", baseUrl: `http://127.0.0.1:${streakServer.address().port}`, token: "mock-token-probe", userId: "1001" }
+      return await fetchCheckinStatus(account, { timeoutMs: 3000, now: nowMs })
+    } finally {
+      await new Promise((resolve) => streakServer.close(resolve))
+    }
+  }
+  const midMonthStreak = await probeStreak(new Date(2027, 0, 15, 12, 0, 0).getTime(), { "2027-01": ["2027-01-14", "2027-01-13"] })
+  ok(midMonthStreak?.checkedIn === true && midMonthStreak.streak === 3, "今天记录未落盘时连续签到天数仍计入今天")
+  const rolloverStreak = await probeStreak(new Date(2027, 0, 1, 12, 0, 0).getTime(), { "2026-12": ["2026-12-31", "2026-12-30"] })
+  ok(rolloverStreak?.checkedIn === true && rolloverStreak.streak === 3, "跨月连续签到天数回查上月记录")
 
   await new Promise((resolve) => fake.close(resolve))
 } catch (error) {
