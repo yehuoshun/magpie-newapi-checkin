@@ -3,7 +3,8 @@
 const $ = (selector) => document.querySelector(selector);
 const els = {
   accounts: $('#accounts'), loading: $('#loading'), empty: $('#empty'), error: $('#error'), errorText: $('#error-text'), notice: $('#notice'),
-  refresh: $('#refresh-btn'), retry: $('#retry-btn'), all: $('#checkin-all-btn'), accountCount: $('#account-count'), doneCount: $('#done-count'), pendingCount: $('#pending-count'), fetchedAt: $('#fetched-at')
+  refresh: $('#refresh-btn'), retry: $('#retry-btn'), all: $('#checkin-all-btn'), accountCount: $('#account-count'), doneCount: $('#done-count'), pendingCount: $('#pending-count'), fetchedAt: $('#fetched-at'),
+  activityEmpty: $('#activity-empty'), activityList: $('#activity-list')
 };
 
 const ACTIONS = new Set(['snapshot', 'checkin', 'openSite']);
@@ -166,6 +167,48 @@ function renderSummary() {
   els.fetchedAt.textContent = formatTime(snapshot.fetchedAt);
 }
 
+const RECEIPT_ACTION_LABELS = { snapshot: '刷新', checkin: '签到', openSite: '打开站点' };
+
+function receiptLabel(receipt) {
+  if (receipt.action === 'checkin' && (receipt.all === true || (Array.isArray(receipt.results) && receipt.results.length > 1))) return '全部签到';
+  return RECEIPT_ACTION_LABELS[receipt.action] || receipt.action || '操作';
+}
+
+function receiptDetail(receipt) {
+  const results = Array.isArray(receipt.results) ? receipt.results : [];
+  if (results.length) {
+    return results.map((result) => {
+      const name = (snapshot.accounts || []).find((account) => account?.id === result?.accountId)?.label || '账号';
+      const credit = typeof result?.credit === 'number' && Number.isFinite(result.credit) ? ` +${result.credit.toLocaleString()} 积分` : '';
+      return `${name}：${result?.message || result?.status || ''}${credit}`;
+    }).join('；');
+  }
+  if (typeof receipt.fetchedAt === 'string' && receipt.fetchedAt) return `快照时间：${formatTime(receipt.fetchedAt)}`;
+  if (typeof receipt.baseUrl === 'string' && receipt.baseUrl) return receipt.baseUrl;
+  return receipt.error || '';
+}
+
+function renderActivity() {
+  const receipts = (snapshot.receipts || []).slice(-12).reverse();
+  if (!receipts.length) {
+    els.activityList.replaceChildren();
+    els.activityEmpty.hidden = false;
+    return;
+  }
+  els.activityEmpty.hidden = true;
+  const items = receipts.map((receipt) => {
+    const item = document.createElement('li');
+    item.className = 'activity-item';
+    item.innerHTML = '<span class="activity-dot"></span><div class="activity-text"><div class="activity-head"></div><div class="activity-detail"></div><span class="activity-time"></span></div>';
+    item.querySelector('.activity-dot').classList.add(receipt.ok === false ? 'fail' : 'ok');
+    item.querySelector('.activity-head').textContent = receiptLabel(receipt);
+    item.querySelector('.activity-detail').textContent = receiptDetail(receipt);
+    item.querySelector('.activity-time').textContent = formatTime(receipt.finishedAt || receipt.at);
+    return item;
+  });
+  els.activityList.replaceChildren(...items);
+}
+
 function accountCard(account) {
   const checkin = account.checkin || {};
   const [status, statusText, statusClass] = statusInfo(checkin);
@@ -216,6 +259,7 @@ function renderAccounts() {
   const pending = pendingRequest;
   const refreshing = pending?.action === 'snapshot' && !pending.accountId;
   renderSummary();
+  renderActivity();
   els.refresh.disabled = !!pending;
   els.retry.disabled = !!pending;
   els.all.disabled = !!pending;

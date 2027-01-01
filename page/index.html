@@ -45,7 +45,14 @@
       <p id="error-text">请检查插件服务后重试。</p>
       <button id="retry-btn" class="button button-primary" type="button">重新加载</button>
     </section>
-    <section id="accounts" class="accounts" aria-label="账号列表"></section>
+    <div class="content-grid">
+      <section id="accounts" class="accounts" aria-label="账号列表"></section>
+      <aside id="activity" class="activity" aria-label="最近动态">
+        <h2 class="activity-title">最近动态</h2>
+        <ul id="activity-list" class="activity-list"></ul>
+        <p id="activity-empty" class="activity-empty">还没有操作记录，点击「全部刷新」或「签到」后这里会显示最近 12 条回执。</p>
+      </aside>
+    </div>
   </main>
   <script src="_magpie/bridge.js"></script>
   <script src="./data.js"></script>

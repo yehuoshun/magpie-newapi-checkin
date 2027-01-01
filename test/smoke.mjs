@@ -164,7 +164,8 @@ ok(pageApp.includes("const checkedIn = ['done', 'claimed'].includes(status)") &&
 ok(pageApp.includes("done: ['已签到', 'status-done']"), "已签到状态使用中文标签")
 ok(pageApp.includes("card-refresh") && pageApp.includes("refresh(account.id)"), "站点卡片提供单站点刷新按钮")
 ok(pageHtml.includes(">全部刷新<") && pageApp.includes("'刷新此站'"), "刷新按钮文案区分全部刷新与单站点刷新")
-ok(/\.shell\s*\{[^}]*width:\s*100%[^}]*max-width:\s*1520px/.test(pageStyle), "页面主容器占满宽度(避免内容集中在中间)")
+ok(/\.shell\s*\{[^}]*width:\s*100%[^}]*max-width:\s*1720px/.test(pageStyle), "页面主容器占满宽度(避免内容集中在中间)")
+ok(pageHtml.includes('class="content-grid"') && pageHtml.includes('id="activity"') && pageApp.includes("renderActivity()"), "宽屏右侧提供最近动态栏(用操作回执填充空旷区域)")
 
 async function rpc(path, body, headers = {}) {
   const response = await fetch(`${started.baseUrl}${path}`, {
